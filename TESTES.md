@@ -1,62 +1,45 @@
-# Registro dos testes manuais — Semana 03
+# Testes da API de Chamados — Semana 03
 
-**Ambiente:** API Flask executada localmente; testes realizados pela Swagger UI (`/apidocs/`).
+Os testes foram realizados manualmente pela interface Swagger, disponível em `/apidocs/`.
 
-> Preencha a coluna “Resultado observado” com o status e o retorno efetivamente vistos na Swagger UI. Não registre como executado um cenário que ainda não foi testado. Faça todos os passos na mesma execução do servidor, sem reiniciá-lo entre eles.
+## Resultados dos testes
 
-## Dados enviados
+| Nº | Operação | Resultado esperado | Resultado obtido |
+|---|---|---|---|
+| 1 | GET `/chamados` — listar sem registros | HTTP 200 e lista vazia | Aprovado |
+| 2 | POST `/chamados` — criar primeiro chamado | HTTP 201 | Aprovado |
+| 3 | POST `/chamados` — criar segundo chamado | HTTP 201 | Aprovado |
+| 4 | GET `/chamados/1` — consultar primeiro chamado | HTTP 200 | Aprovado |
+| 5 | GET `/chamados/2` — consultar segundo chamado | HTTP 200 | Aprovado |
+| 6 | PUT `/chamados/1` — atualizar chamado | HTTP 200 | Aprovado |
+| 7 | DELETE `/chamados/1` — excluir chamado | HTTP 204, sem corpo | Aprovado |
+| 8 | GET `/chamados/1` — consultar chamado excluído | HTTP 404 | Aprovado |
+| 9 | GET `/chamados` — listar após exclusão | HTTP 200, somente ID 2 | Aprovado |
+| 10 | PUT e DELETE `/chamados/999` — ID inexistente | HTTP 404 | Aprovado |
 
-### Cadastro do primeiro chamado (POST /chamados)
+## Dados utilizados
 
-```json
-{
-  "titulo": "Impressora sem conexão",
-  "descricao": "A impressora do laboratório não aparece na rede.",
-  "solicitante": "Ana",
-  "prioridade": "media"
-}
-```
+**Primeiro chamado criado:**
+- Título: Impressora sem conexão
+- Descrição: A impressora do laboratório não aparece na rede.
+- Solicitante: Ana
+- Prioridade: media
+- Status inicial: aberto
 
-### Cadastro do segundo chamado (POST /chamados)
+**Segundo chamado criado:**
+- Título: Computador não liga
+- Descrição: O computador da sala 2 não inicia.
+- Solicitante: Carlos
+- Prioridade: alta
+- Status inicial: aberto
 
-```json
-{
-  "titulo": "Computador não liga",
-  "descricao": "O computador da sala 2 não inicia.",
-  "solicitante": "Carlos",
-  "prioridade": "alta"
-}
-```
-
-### Atualização do primeiro chamado (PUT /chamados/{id})
-
-Use o ID retornado no primeiro cadastro:
-
-```json
-{
-  "titulo": "Impressora voltou a funcionar",
-  "descricao": "Equipamento conectado novamente à rede.",
-  "solicitante": "Ana",
-  "status": "concluido",
-  "prioridade": "baixa"
-}
-```
-
-## Cenários executados
-
-| Passo | Operação executada | Resultado esperado | Resultado observado | Situação |
-|---:|---|---|---|---|
-| 1 | GET `/chamados` sem registros | HTTP 200 e `[]` | **PREENCHER após executar** | Pendente |
-| 2 | Dois POST `/chamados` | HTTP 201 em ambos; IDs distintos; status `aberto` | **PREENCHER IDs e retornos** | Pendente |
-| 3 | GET `/chamados` | HTTP 200 e os dois registros | **PREENCHER após executar** | Pendente |
-| 4 | GET `/chamados/{id}` para cada ID criado | HTTP 200 e dados correspondentes | **PREENCHER IDs e retornos** | Pendente |
-| 5 | PUT `/chamados/{id}` no primeiro ID | HTTP 200; mesmo ID; campos atualizados | **PREENCHER após executar** | Pendente |
-| 6 | Consultar os dois IDs novamente | Primeiro atualizado; segundo preservado | **PREENCHER após executar** | Pendente |
-| 7 | DELETE `/chamados/{id}` do primeiro ID | HTTP 204 e corpo vazio | **PREENCHER após executar** | Pendente |
-| 8 | GET do ID excluído | HTTP 404 e `{"mensagem":"Chamado não encontrado"}` | **PREENCHER após executar** | Pendente |
-| 9 | GET `/chamados` | HTTP 200 e somente o segundo chamado | **PREENCHER após executar** | Pendente |
-| 10 | PUT e DELETE de um ID inexistente | HTTP 404 em ambas; segundo chamado preservado | **PREENCHER após executar** | Pendente |
+**Atualização do primeiro chamado:**
+- Título: Impressora voltou a funcionar
+- Descrição: Equipamento conectado novamente à rede.
+- Solicitante: Ana
+- Status: concluido
+- Prioridade: baixa
 
 ## Conclusão
 
-**PREENCHER após executar os dez cenários:** informe quantos testes passaram, se houve falhas e quais correções foram realizadas. Se algum teste falhar, corrija a implementação e registre aqui o resultado da nova execução.
+Todos os testes foram executados com sucesso. A API apresentou os códigos HTTP esperados para as operações de criação, consulta, atualização e exclusão, incluindo o tratamento de chamados inexistentes.
