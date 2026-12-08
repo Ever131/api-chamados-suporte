@@ -1,25 +1,27 @@
-
 # API de Chamados de Suporte
 
 **Estudante:** EVERLIR RICHARDSON DA SILVA
 
 ## Objetivo
 
-Desenvolver uma API de chamados de suporte utilizando Python, Flask e uv, permitindo cadastrar, listar e consultar chamados por identificador.
-
-Os dados são armazenados em memória, sem banco de dados.
+API REST para cadastrar, listar, consultar, atualizar e excluir chamados de suporte. Os dados são armazenados em memória, sem banco de dados.
 
 ## Tecnologias
 
-- Python
+- Python 3.10 ou superior
 - Flask
+- Flasgger (documentação Swagger 2.0)
 - uv
 
 ## Instalação
 
+Instale o [uv](https://docs.astral.sh/uv/) caso ainda não esteja instalado. Na pasta do projeto, execute:
+
 ```bash
-uv sync --locked
+uv sync
 ```
+
+O comando instala as dependências e atualiza o arquivo `uv.lock`. Para instalações futuras com o lock atualizado, use `uv sync --locked`.
 
 ## Execução
 
@@ -27,19 +29,25 @@ uv sync --locked
 uv run flask --app app run --host=0.0.0.0 --port=5000
 ```
 
-Endereço: http://localhost:5000/
+A API ficará disponível em `http://localhost:5000/`.
+
+## Documentação interativa
+
+- Swagger UI: http://localhost:5000/apidocs/
+- Especificação Swagger 2.0 (JSON): http://localhost:5000/apispec_1.json
 
 ## Endpoints
 
-### GET /
+| Método | Endpoint | Finalidade | Respostas principais |
+|---|---|---|---|
+| GET | `/` | Verifica se a API está funcionando | 200 |
+| POST | `/chamados` | Cadastra chamado; ID automático e status inicial `aberto` | 201; 400 |
+| GET | `/chamados` | Lista todos os chamados; sem registros retorna `[]` | 200 |
+| GET | `/chamados/{id}` | Consulta chamado por ID | 200; 404 |
+| PUT | `/chamados/{id}` | Atualiza os cinco campos editáveis, preservando o ID | 200; 400; 404 |
+| DELETE | `/chamados/{id}` | Exclui chamado; sucesso sem corpo | 204; 404 |
 
-Retorna uma mensagem indicando que a API está funcionando.
-
-### POST /chamados
-
-Cadastra um novo chamado.
-
-Exemplo de JSON:
+### Exemplo de cadastro (POST /chamados)
 
 ```json
 {
@@ -50,38 +58,26 @@ Exemplo de JSON:
 }
 ```
 
-A API gera automaticamente o ID e define o status como aberto.
+O ID é gerado automaticamente e o status inicial é definido pela API como `aberto`.
 
-Retorno: HTTP 201.
+### Exemplo de atualização (PUT /chamados/{id})
 
-### GET /chamados
-
-Lista todos os chamados cadastrados.
-
-Retorno: HTTP 200.
-
-Quando não houver chamados, retorna [].
-
-### GET /chamados/{id}
-
-Consulta um chamado pelo identificador.
-
-Se encontrado, retorna HTTP 200.
-
-Se não encontrado, retorna HTTP 404:
+Substitua `{id}` pelo identificador retornado no cadastro. O corpo deve conter todos os campos editáveis:
 
 ```json
 {
-  "mensagem": "Chamado não encontrado"
+  "titulo": "Impressora voltou a funcionar",
+  "descricao": "Equipamento conectado novamente à rede.",
+  "solicitante": "Ana",
+  "status": "concluido",
+  "prioridade": "baixa"
 }
 ```
 
 ## Armazenamento
 
-Os dados são mantidos em uma lista Python durante a execução da aplicação.
+Os chamados ficam em uma lista Python durante a execução. Ao reiniciar o servidor, os dados são apagados. Não há persistência em banco de dados.
 
-Ao reiniciar o servidor, os dados são perdidos, conforme solicitado na atividade.
+## Testes manuais
 
-## Versionamento
-
-A entrega da atividade está identificada pela tag semana-02.
+O roteiro e o registro dos resultados devem ser preenchidos em `TESTES.md` após executar os dez cenários pela Swagger UI.
