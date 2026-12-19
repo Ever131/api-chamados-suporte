@@ -47,3 +47,16 @@ Os cenários acima estão implementados em `test_app.py`. Execute o comando indi
 - Resultado observado: execução concluída com sucesso. Todos os testes automatizados passaram.
 - Status do workflow: sucesso (verde).
 
+## Execução automatizada dos testes
+
+Os testes foram executados pelo GitHub Actions, utilizando o comando:
+
+`uv run python -m unittest -v`
+
+**Resultado da execução:**
+- Testes executados: 8
+- Testes aprovados: 8
+- Testes com falha: 0
+- Status: OK
+
+Execução concluída com sucesso.
