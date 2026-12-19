@@ -38,3 +38,12 @@ Os cenários acima estão implementados em `test_app.py`. Execute o comando indi
 - Comando: `uv run python -m unittest -v`
 - Resultado observado: preencher com a saída real do terminal.
 - Testes manuais no Swagger/Postman: preencher após execução.
+
+### Execução automatizada no GitHub Actions
+
+- Data: 18/12/2026.
+- Ambiente: GitHub Actions.
+- Comando: `uv run python -m unittest -v`.
+- Resultado observado: execução concluída com sucesso. Todos os testes automatizados passaram.
+- Status do workflow: sucesso (verde).
+
