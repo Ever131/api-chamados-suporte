@@ -1,132 +1,109 @@
+from contextlib import contextmanager
+from pathlib import Path
+import sqlite3
+
 from flask import Flask, jsonify, request
 from flasgger import Swagger
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-app.wsgi_app = ProxyFix(
-    app.wsgi_app,
-    x_for=1,
-    x_proto=1,
-    x_host=1
-)
-
-chamados = []
-proximo_id = 1
+DATABASE = Path(app.instance_path) / "chamados.sqlite3"
+SCHEMA = Path(__file__).with_name("schema.sql")
+Path(app.instance_path).mkdir(parents=True, exist_ok=True)
 
 swagger_template = {
     "swagger": "2.0",
     "info": {
         "title": "API de Chamados de Suporte",
-        "description": "API para cadastro, consulta, atualização e exclusão de chamados.",
-        "version": "1.0.0",
+        "description": "API para cadastro, consulta, atualização e exclusão de chamados com persistência SQLite.",
+        "version": "2.0.0",
     },
     "basePath": "/",
-    "schemes": ["https"],
+    "schemes": ["http", "https"],
 }
-
 swagger_config = {
     "headers": [],
-    "specs": [
-        {
-            "endpoint": "apispec_1",
-            "route": "/apispec_1.json",
-            "rule_filter": lambda rule: True,
-            "model_filter": lambda tag: True,
-        }
-    ],
+    "specs": [{
+        "endpoint": "apispec_1",
+        "route": "/apispec_1.json",
+        "rule_filter": lambda rule: True,
+        "model_filter": lambda tag: True,
+    }],
     "static_url_path": "/flasgger_static",
     "swagger_ui": True,
     "specs_route": "/apidocs/",
 }
+Swagger(app, config=swagger_config, template=swagger_template)
 
-swagger = Swagger(app, config=swagger_config, template=swagger_template)
+
+@contextmanager
+def conectar():
+    """Abre e fecha uma conexão com o banco SQLite."""
+    conexao = sqlite3.connect(DATABASE)
+    conexao.row_factory = sqlite3.Row
+    try:
+        yield conexao
+    finally:
+        conexao.close()
 
 
-@app.route("/", methods=["GET"])
+def inicializar_banco():
+    """Cria as tabelas ausentes sem apagar os dados existentes."""
+    Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+    with conectar() as conexao:
+        conexao.executescript(SCHEMA.read_text(encoding="utf-8"))
+
+
+def obter_chamado(id):
+    with conectar() as conexao:
+        linha = conexao.execute(
+            "SELECT id, titulo, descricao, solicitante, prioridade, status "
+            "FROM chamados WHERE id = ?", (id,)
+        ).fetchone()
+    return dict(linha) if linha else None
+
+
+@app.get("/")
 def inicio():
-    """Página inicial da API.
+    """Página inicial.
     ---
-    tags:
-      - Início
+    tags: [Início]
     summary: Verifica se a API está funcionando
-    description: Retorna uma mensagem simples indicando que a API está ativa.
     responses:
       200:
         description: API em funcionamento.
-        examples:
-          application/json:
-            mensagem: API de chamados em funcionamento
     """
     return jsonify({"mensagem": "API de chamados em funcionamento"}), 200
 
 
-@app.route("/chamados", methods=["POST"])
+@app.post("/chamados")
 def cadastrar_chamado():
-    """Cadastra um novo chamado.
+    """Cadastra um chamado no SQLite.
     ---
-    tags:
-      - Chamados
+    tags: [Chamados]
     summary: Cadastrar chamado
-    description: Cria um chamado. O ID é gerado automaticamente e o status inicial é aberto.
-    consumes:
-      - application/json
-    produces:
-      - application/json
+    consumes: [application/json]
+    produces: [application/json]
     parameters:
       - in: body
         name: chamado
         required: true
-        description: Dados necessários para cadastrar o chamado.
         schema:
           type: object
-          required:
-            - titulo
-            - descricao
-            - solicitante
-            - prioridade
+          required: [titulo, descricao, solicitante, prioridade]
           properties:
-            titulo:
-              type: string
-              example: Impressora sem conexão
-            descricao:
-              type: string
-              example: A impressora do laboratório não aparece na rede.
-            solicitante:
-              type: string
-              example: Ana
-            prioridade:
-              type: string
-              example: media
+            titulo: {type: string, example: "Impressora sem conexão"}
+            descricao: {type: string, example: "A impressora não aparece na rede."}
+            solicitante: {type: string, example: "Ana"}
+            prioridade: {type: string, example: "media"}
     responses:
       201:
-        description: Chamado cadastrado com sucesso.
-        schema:
-          type: object
-          properties:
-            id:
-              type: integer
-              example: 1
-            titulo:
-              type: string
-              example: Impressora sem conexão
-            descricao:
-              type: string
-              example: A impressora do laboratório não aparece na rede.
-            solicitante:
-              type: string
-              example: Ana
-            prioridade:
-              type: string
-              example: media
-            status:
-              type: string
-              example: aberto
+        description: Chamado criado; ID gerado pelo SQLite e status inicial aberto.
       400:
-        description: Corpo JSON ausente ou inválido.
+        description: Corpo JSON inválido ou campos obrigatórios ausentes.
     """
-    global proximo_id
-
     dados = request.get_json(silent=True)
     if not isinstance(dados, dict):
         return jsonify({"mensagem": "Corpo JSON inválido ou ausente"}), 400
@@ -135,210 +112,146 @@ def cadastrar_chamado():
     if not all(campo in dados for campo in campos):
         return jsonify({"mensagem": "Campos obrigatórios ausentes"}), 400
 
-    chamado = {
-        "id": proximo_id,
-        "titulo": dados["titulo"],
-        "descricao": dados["descricao"],
-        "solicitante": dados["solicitante"],
-        "prioridade": dados["prioridade"],
-        "status": "aberto",
-    }
+    with conectar() as conexao:
+        cursor = conexao.execute(
+            """INSERT INTO chamados (titulo, descricao, solicitante, prioridade, status)
+               VALUES (?, ?, ?, ?, ?)""",
+            (dados["titulo"], dados["descricao"], dados["solicitante"],
+             dados["prioridade"], "aberto"),
+        )
+        chamado_id = cursor.lastrowid
+        conexao.commit()
 
-    chamados.append(chamado)
-    proximo_id += 1
-    return jsonify(chamado), 201
+    return jsonify(obter_chamado(chamado_id)), 201
 
 
-@app.route("/chamados", methods=["GET"])
+@app.get("/chamados")
 def listar_chamados():
-    """Lista todos os chamados cadastrados.
+    """Lista todos os chamados.
     ---
-    tags:
-      - Chamados
+    tags: [Chamados]
     summary: Listar chamados
-    description: Retorna todos os chamados. Caso não existam registros, retorna um array vazio.
-    produces:
-      - application/json
+    produces: [application/json]
     responses:
       200:
-        description: Lista de chamados (pode estar vazia).
-        schema:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: integer
-                example: 1
-              titulo:
-                type: string
-                example: Impressora sem conexão
-              descricao:
-                type: string
-                example: A impressora do laboratório não aparece na rede.
-              solicitante:
-                type: string
-                example: Ana
-              status:
-                type: string
-                example: aberto
-              prioridade:
-                type: string
-                example: media
+        description: Array de chamados; vazio quando não houver registros.
     """
-    return jsonify(chamados), 200
+    with conectar() as conexao:
+        linhas = conexao.execute(
+            "SELECT id, titulo, descricao, solicitante, prioridade, status "
+            "FROM chamados ORDER BY id"
+        ).fetchall()
+    return jsonify([dict(linha) for linha in linhas]), 200
 
 
-@app.route("/chamados/<int:id>", methods=["GET"])
+@app.get("/chamados/<int:id>")
 def consultar_chamado(id):
     """Consulta um chamado pelo ID.
     ---
-    tags:
-      - Chamados
-    summary: Consultar chamado
-    description: Busca e retorna o chamado correspondente ao identificador informado.
-    produces:
-      - application/json
+    tags: [Chamados]
+    summary: Consultar chamado por ID
     parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         type: integer
         required: true
-        description: Identificador do chamado.
-        example: 1
     responses:
       200:
         description: Chamado encontrado.
       404:
         description: Chamado não encontrado.
-        schema:
-          type: object
-          properties:
-            mensagem:
-              type: string
-              example: Chamado não encontrado
     """
-    for chamado in chamados:
-        if chamado["id"] == id:
-            return jsonify(chamado), 200
+    chamado = obter_chamado(id)
+    if chamado is None:
+        return jsonify({"mensagem": "Chamado não encontrado"}), 404
+    return jsonify(chamado), 200
 
-    return jsonify({"mensagem": "Chamado não encontrado"}), 404
 
-
-@app.route("/chamados/<int:id>", methods=["PUT"])
+@app.put("/chamados/<int:id>")
 def atualizar_chamado(id):
-    """Atualiza os dados editáveis de um chamado existente.
+    """Atualiza os cinco campos editáveis, preservando o ID.
     ---
-    tags:
-      - Chamados
+    tags: [Chamados]
     summary: Atualizar chamado
-    description: Atualiza titulo, descricao, solicitante, status e prioridade. O ID é preservado e nenhum registro é criado.
-    consumes:
-      - application/json
-    produces:
-      - application/json
+    consumes: [application/json]
+    produces: [application/json]
     parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         type: integer
         required: true
-        description: Identificador do chamado que será atualizado.
-        example: 1
       - in: body
         name: chamado
         required: true
-        description: Todos os campos editáveis do chamado.
         schema:
           type: object
-          required:
-            - titulo
-            - descricao
-            - solicitante
-            - status
-            - prioridade
+          required: [titulo, descricao, solicitante, prioridade, status]
           properties:
-            titulo:
-              type: string
-              example: Impressora voltou a funcionar
-            descricao:
-              type: string
-              example: Equipamento conectado novamente à rede.
-            solicitante:
-              type: string
-              example: Ana
-            status:
-              type: string
-              example: concluido
-            prioridade:
-              type: string
-              example: baixa
+            titulo: {type: string, example: "Impressora voltou a funcionar"}
+            descricao: {type: string, example: "Equipamento conectado novamente."}
+            solicitante: {type: string, example: "Ana"}
+            prioridade: {type: string, example: "baixa"}
+            status: {type: string, example: "concluido"}
     responses:
       200:
-        description: Chamado atualizado com sucesso.
+        description: Chamado atualizado.
       400:
-        description: Corpo JSON ausente, inválido ou com campos obrigatórios ausentes.
+        description: Corpo JSON inválido ou campos obrigatórios ausentes.
       404:
         description: Chamado não encontrado.
-        schema:
-          type: object
-          properties:
-            mensagem:
-              type: string
-              example: Chamado não encontrado
     """
-    chamado = next((item for item in chamados if item["id"] == id), None)
-    if chamado is None:
+    # Mantém o comportamento da versão anterior: ID inexistente retorna 404.
+    if obter_chamado(id) is None:
         return jsonify({"mensagem": "Chamado não encontrado"}), 404
 
     dados = request.get_json(silent=True)
     if not isinstance(dados, dict):
         return jsonify({"mensagem": "Corpo JSON inválido ou ausente"}), 400
 
-    campos = ["titulo", "descricao", "solicitante", "status", "prioridade"]
+    campos = ["titulo", "descricao", "solicitante", "prioridade", "status"]
     if not all(campo in dados for campo in campos):
         return jsonify({"mensagem": "Campos obrigatórios ausentes"}), 400
 
-    for campo in campos:
-        chamado[campo] = dados[campo]
+    with conectar() as conexao:
+        cursor = conexao.execute(
+            """UPDATE chamados
+               SET titulo = ?, descricao = ?, solicitante = ?, prioridade = ?, status = ?
+               WHERE id = ?""",
+            (dados["titulo"], dados["descricao"], dados["solicitante"],
+             dados["prioridade"], dados["status"], id),
+        )
+        conexao.commit()
+        atualizado = cursor.rowcount
 
-    return jsonify(chamado), 200
+    if atualizado == 0:
+        return jsonify({"mensagem": "Chamado não encontrado"}), 404
+    return jsonify(obter_chamado(id)), 200
 
 
-@app.route("/chamados/<int:id>", methods=["DELETE"])
+@app.delete("/chamados/<int:id>")
 def excluir_chamado(id):
     """Exclui um chamado pelo ID.
     ---
-    tags:
-      - Chamados
+    tags: [Chamados]
     summary: Excluir chamado
-    description: Remove o chamado identificado. Em caso de sucesso, retorna HTTP 204 sem corpo.
     parameters:
-      - name: id
-        in: path
+      - in: path
+        name: id
         type: integer
         required: true
-        description: Identificador do chamado que será removido.
-        example: 1
     responses:
       204:
-        description: Chamado removido com sucesso. A resposta não possui corpo.
+        description: Chamado removido; resposta sem corpo.
       404:
         description: Chamado não encontrado.
-        schema:
-          type: object
-          properties:
-            mensagem:
-              type: string
-              example: Chamado não encontrado
     """
-    indice = next(
-        (i for i, chamado in enumerate(chamados) if chamado["id"] == id),
-        None,
-    )
-    if indice is None:
-        return jsonify({"mensagem": "Chamado não encontrado"}), 404
+    with conectar() as conexao:
+        cursor = conexao.execute("DELETE FROM chamados WHERE id = ?", (id,))
+        conexao.commit()
+        excluido = cursor.rowcount
 
-    chamados.pop(indice)
+    if excluido == 0:
+        return jsonify({"mensagem": "Chamado não encontrado"}), 404
     return "", 204
 
 

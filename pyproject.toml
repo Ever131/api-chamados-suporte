@@ -1,10 +1,13 @@
 [project]
 name = "api-chamados-suporte"
 version = "0.2.0"
-description = "API para gerenciamento de chamados de suporte"
+description = "API para gerenciamento de chamados de suporte com SQLite"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "flasgger>=0.9.7.1",
     "flask>=3.0.0",
 ]
+
+[tool.uv]
+package = false

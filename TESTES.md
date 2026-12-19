@@ -1,45 +1,40 @@
-# Testes da API de Chamados — Semana 03
+# Testes da API de Chamados — Semana 04
 
-Os testes foram realizados manualmente pela interface Swagger, disponível em `/apidocs/`.
+## Como executar
 
-## Resultados dos testes
+Com as dependências instaladas pelo `uv`, execute na raiz do projeto:
 
-| Nº | Operação | Resultado esperado | Resultado obtido |
-|---|---|---|---|
-| 1 | GET `/chamados` — listar sem registros | HTTP 200 e lista vazia | Aprovado |
-| 2 | POST `/chamados` — criar primeiro chamado | HTTP 201 | Aprovado |
-| 3 | POST `/chamados` — criar segundo chamado | HTTP 201 | Aprovado |
-| 4 | GET `/chamados/1` — consultar primeiro chamado | HTTP 200 | Aprovado |
-| 5 | GET `/chamados/2` — consultar segundo chamado | HTTP 200 | Aprovado |
-| 6 | PUT `/chamados/1` — atualizar chamado | HTTP 200 | Aprovado |
-| 7 | DELETE `/chamados/1` — excluir chamado | HTTP 204, sem corpo | Aprovado |
-| 8 | GET `/chamados/1` — consultar chamado excluído | HTTP 404 | Aprovado |
-| 9 | GET `/chamados` — listar após exclusão | HTTP 200, somente ID 2 | Aprovado |
-| 10 | PUT e DELETE `/chamados/999` — ID inexistente | HTTP 404 | Aprovado |
+```bash
+uv run python -m unittest -v
+```
 
-## Dados utilizados
+A suíte usa um banco SQLite temporário, isolado do banco local de desenvolvimento. Os cenários de persistência executam novamente a inicialização do schema antes de consultar os dados, verificando que a inicialização não apaga registros. Para a conferência manual, inicialize o banco com `uv run python init_db.py`, inicie a API e use o Swagger em `http://localhost:5000/apidocs/`.
 
-**Primeiro chamado criado:**
-- Título: Impressora sem conexão
-- Descrição: A impressora do laboratório não aparece na rede.
-- Solicitante: Ana
-- Prioridade: media
-- Status inicial: aberto
+## Cenários cobertos pela suíte automatizada
 
-**Segundo chamado criado:**
-- Título: Computador não liga
-- Descrição: O computador da sala 2 não inicia.
-- Solicitante: Carlos
-- Prioridade: alta
-- Status inicial: aberto
+| Nº | Operação | Resultado esperado |
+|---|---|---|
+| 1 | GET `/chamados` sem registros | HTTP 200 e `[]` |
+| 2 | POST `/chamados` | HTTP 201, ID inteiro gerado pelo SQLite e status `aberto` |
+| 3 | Reinicializar schema e consultar registro criado | Registro permanece disponível (HTTP 200) |
+| 4 | GET `/chamados` e GET `/chamados/<id>` | HTTP 200 com os dados persistidos |
+| 5 | PUT `/chamados/<id>` | HTTP 200, dados atualizados e ID preservado |
+| 6 | Reinicializar schema após PUT e consultar | Novos dados permanecem no SQLite |
+| 7 | DELETE `/chamados/<id>` | HTTP 204 e corpo vazio |
+| 8 | Reinicializar schema após DELETE e consultar | HTTP 404 |
+| 9 | Atualizar e excluir um chamado entre dois registros | O segundo registro permanece inalterado |
+| 10 | GET, PUT e DELETE com ID inexistente | HTTP 404 e mensagem JSON |
+| 11 | POST com JSON inválido ou campos ausentes | HTTP 400 |
 
-**Atualização do primeiro chamado:**
-- Título: Impressora voltou a funcionar
-- Descrição: Equipamento conectado novamente à rede.
-- Solicitante: Ana
-- Status: concluido
-- Prioridade: baixa
+## Registro de execução
 
-## Conclusão
+Os cenários acima estão implementados em `test_app.py`. Execute o comando indicado e confira a saída do `unittest`: cada teste deve aparecer como `ok` e o resumo deve indicar `OK`.
 
-Todos os testes foram executados com sucesso. A API apresentou os códigos HTTP esperados para as operações de criação, consulta, atualização e exclusão, incluindo o tratamento de chamados inexistentes.
+**Importante:** não foram inventados IDs nem resultados de testes manuais no Swagger. Os testes automatizados criam IDs dinamicamente a partir da resposta do SQLite. Registre abaixo a data, a saída efetiva e eventuais testes manuais depois de executá-los no seu ambiente.
+
+### Execução no ambiente local
+
+- Data: preencher após executar.
+- Comando: `uv run python -m unittest -v`
+- Resultado observado: preencher com a saída real do terminal.
+- Testes manuais no Swagger/Postman: preencher após execução.
